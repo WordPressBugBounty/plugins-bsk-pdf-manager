@@ -51,8 +51,6 @@ abstract class BSKPDFM_Forms_Integration {
 	
 } //end of class
 
-require_once 'forms-gravityforms.php';
-
 //forms integrations objects
 $gravity_forms_integration = NULL;
 
@@ -82,10 +80,7 @@ if ($plugin_settings && is_array($plugin_settings) && !empty($plugin_settings['p
 
         //Gravity Forms
         if (in_array('gravity_forms', $supported_form_plugins)) {
-            $gravity_forms_integration = new BSKPDFM_Forms_GravityForms(
-                $plugin_settings, $default_upload_categories_array
-            );
-            $gravity_forms_integration->load_field_integration_settings();
+  
         }
 
 		//Formidable Forms
