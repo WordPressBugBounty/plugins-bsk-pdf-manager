@@ -9,11 +9,6 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
 }
 
 class BSKPDFM_Dashboard_Notifications extends WP_List_Table {
-   
-    private static $_plugin_license = '_bsk_pdf_manager_pro_license_';
-    private static $_plugin_license_stauts = '_bsk_pdf_manager_pro_license_stauts_';
-    private static $_plugin_license_actived = '_bsk_pdf_manager_pro_license_actived_';
-    private static $_plugin_license_activated_manually = '_bsk_pdf_manager_pro_license_activated_manually_';
     
     function __construct() {
         global $wpdb;
@@ -178,120 +173,7 @@ class BSKPDFM_Dashboard_Notifications extends WP_List_Table {
 	}
     
     function get_data() {
-		global $wpdb;
-		
-		$license = get_option( self::$_plugin_license );
-		$license_status = get_option( self::$_plugin_license_stauts );
-		if( trim($license) == '' || 
-		    ( $license_status != 'VALID' && $license_status != 'EXPIRED' ) ){
-			return NULL;
-		}
-        
-		$sql = 'SELECT * FROM '.
-		       esc_sql( $wpdb->prefix.BSKPDFManager::$_notifications_tbl_name ).' AS N WHERE 1 '.
-               'ORDER BY N.`name` ASC ';
-		$notifications = $wpdb->get_results($sql);
-		if ( ! $notifications || ! is_array( $notifications ) || count( $notifications ) < 1 ){
-			return NULL;
-		}
-
-		$notification_page_url = admin_url( 'admin.php?page='.BSKPDFM_Dashboard::$_bsk_pdfm_pro_pages['notification'] );
-		$notifications_data = array();
-		foreach ( $notifications as $notification ) {
-			$notification_edit_page = add_query_arg( 
-                                                    array(
-                                                        'view' => 'edit', 
-                                                        'notificationid' => $notification->id
-                                                    ),
-                                                    $notification_page_url
-                                                );
-            $auto_meta_str = '';
-            if ( $notification->trigger_by == 'AUTO' ) {
-                $auto_meta = unserialize( $notification->auto_meta );
-                if ( $auto_meta && is_array( $auto_meta ) && count( $auto_meta ) > 0 ) {
-                    $auto_meta_str .= '<p><hr /></p>';
-                    $auto_meta_str .= '<p>Event: <span style="font-weight: bold;">' . BSKPDFM_Dashboard::$notification_trigger_auto_action[$auto_meta['auto_action']] . '</span></p>';
-                    $auto_meta_str .= '<p>Status: ';
-                    if ( $auto_meta['auto_status'] && is_array( $auto_meta['auto_status'] ) && count( $auto_meta['auto_status'] ) > 0 ) {
-                        $auto_stauts_text_val = array();
-                        foreach ( $auto_meta['auto_status'] as $status_val ) {
-                            if ( ! isset( BSKPDFM_Dashboard_Notification::$pdf_document_available_status[$status_val] ) ) {
-                                continue;
-                            }
-                            $auto_stauts_text_val[] = BSKPDFM_Dashboard_Notification::$pdf_document_available_status[$status_val];
-                        }
-                        $auto_meta_str .= implode( ', ', $auto_stauts_text_val ) . '</p>';
-                    }
-                    if ( $auto_meta['auto_category'] == 'ALL' ) {
-                        $auto_meta_str .= '<p>Category: ' . $auto_meta['auto_category'] . '</p>';
-                    } else if ( $auto_meta['auto_category'] == 'SPECIFIC' ) {
-                        $category_title_array = array();
-                        if ( isset( $auto_meta['auto_specific_categories'] ) && 
-                             is_array( $auto_meta['auto_specific_categories'] ) && 
-                             count( $auto_meta['auto_specific_categories'] ) > 0 ) {
-
-                            $auto_meta['auto_specific_categories'] = array_map( 'intval', (array) $auto_meta['auto_specific_categories'] );
-                            $sql = 'SELECT `title` FROM `' . esc_sql( $wpdb->prefix.BSKPDFManager::$_cats_tbl_name ) . '` WHERE `id` IN( ' . implode( ',', $auto_meta['auto_specific_categories'] ) . ' )';
-                            $category_title_reuslts = $wpdb->get_results( $sql );
-                            if ( $category_title_reuslts && is_array( $category_title_reuslts ) && count( $category_title_reuslts ) > 0 ) {
-                                foreach( $category_title_reuslts as $cat_title_obj ) {
-                                    $category_title_array[] = $cat_title_obj->title;
-                                }
-                            }
-                        }
-                        $auto_meta_str .= '<p>Category: ' . implode( ', ', $category_title_array ) . '</p>';
-                    }
-                    
-                }
-            }
-            $send_to_str = 'To be done...';
-            $send_to_meta = unserialize( $notification->send_to_type_meta );
-            switch( $notification->send_to_type ) {
-                case 'email':
-                    $send_to_email = $send_to_meta['send_to_email'];
-                    $send_to_email = str_replace( '{admin_email}', get_option( 'admin_email' ), $send_to_email );
-                    $send_to_str = '<span>' . esc_html__( 'Email', 'bskpdfmanager' ) . ': ' . $send_to_email . '</span>';
-                break;
-                case 'user_role':
-                    $send_to_role_name_array = array();
-                    $editable_roles = get_editable_roles();
-                    foreach ( $editable_roles as $role => $details ) {
-                        $name = translate_user_role( $details['name'] );
-                        if ( in_array( $role, $send_to_meta['send_to_role'] ) ) {
-                            $send_to_role_name_array[] = $name;
-                        }
-                    }  
-
-                    $send_to_str = '<span>' . esc_html__( 'By User Role', 'bskpdfmanager' ) . ': ' . implode( ', ', $send_to_role_name_array ) . '</span>';
-                break;
-                case 'user':
-                    $send_to_users_array = array();
-                    $users_id_array = $send_to_meta['send_to_user'];
-                    if ( $users_id_array && is_array( $users_id_array ) && count( $users_id_array ) > 0 ) {
-                        foreach ( $users_id_array as $user_id ) {
-                            $user = get_user_by( 'id', $user_id );
-                            $user_name_email = $user->first_name . ' ' . $user->last_name . '( ' . $user->user_email . ' )';
-                            $send_to_users_array[] = $user_name_email;
-                        }   
-                    }
-                    $send_to_str = '<span>' . esc_html__( 'User', 'bskpdfmanager' ) . ': ' . implode( ', ', $send_to_users_array ) . '</span>';
-                break;
-            }
-			$notifications_data[] = array( 
-			    'id' 				=> $notification->id,
-                'id_link'           => '<strong><a class="row-title" href="'.esc_url( $notification_edit_page ).'">'.esc_html( $notification->id ).'</a></strong>',
-				'name'     	        => '<strong><a class="row-title" href="'.esc_url( $notification_edit_page ).'">'.esc_html( $notification->name ).'</a></strong>',
-                'row_title'         => esc_html( $notification->name ),
-                'subject' 			=> $notification->subject,
-                'status' 			=> $notification->status,
-                'trigger_by'        => $notification->trigger_by,
-                'trigger_by_str'    => $notification->trigger_by . $auto_meta_str,
-                'send_to'           => $send_to_str
-			);
-            
-		}
-		
-		return $notifications_data;
+		return NULL;
     }
 
     function prepare_items() {

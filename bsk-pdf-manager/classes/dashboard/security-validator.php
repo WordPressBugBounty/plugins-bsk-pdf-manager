@@ -35,34 +35,27 @@ class BSKPDFM_Security_Validator {
      */
     public function bsk_dd_validate_uploaded_file($file_path, $original_filename) {
 
-        $return_array = array( 'success' => false, 'message' => 'Not a pdf, png, jpeg, jpg, gif, svg file.' );
-        
         // Detect file type
         $file_type = $this->bsk_dd_detect_file_type($file_path, $original_filename);
         if (!$file_type) {
-            $return_array['message'] = 'Unable to detect file type';
-
-            return $return_array;
+            return array( 'success' => false, 'message' => 'Unable to detect file type' );
         }
-        
+    
         // Type-specific validation
         switch ($file_type) {
             case 'svg':
-                $return_array = $this->bsk_dd_validate_svg_file($file_path, $original_filename);
+                return $this->bsk_dd_validate_svg_file($file_path, $original_filename);
             case 'pdf':
-                $return_array = $this->bsk_dd_validate_pdf_file($file_path, $original_filename);
+                return $this->bsk_dd_validate_pdf_file($file_path, $original_filename);
             case 'png':
-                $return_array = $this->bsk_dd_validate_png_file($file_path, $original_filename);
+                return $this->bsk_dd_validate_png_file($file_path, $original_filename);
             case 'jpeg':
-                $return_array = $this->bsk_dd_validate_jpeg_file($file_path, $original_filename);
+                return $this->bsk_dd_validate_jpeg_file($file_path, $original_filename);
             case 'gif':
-                $return_array = $this->bsk_dd_validate_gif_file($file_path, $original_filename);
+                return $this->bsk_dd_validate_gif_file($file_path, $original_filename);
+            default:
+                return array( 'success' => false, 'message' => 'Unsupported file type' );
         }
-
-        $return_array['success'] = true;
-        $return_array['message'] = 'Validating passed.';
-        
-        return $return_array;
     }
     
      /**
@@ -84,6 +77,13 @@ class BSKPDFM_Security_Validator {
         return false;
     }
     
+    public function get_extensions_for_type( $type ) {
+        if ( ! isset( $this->allowed_types[ $type ]['extensions'] ) ) {
+            return array();
+        }
+        return $this->allowed_types[ $type ]['extensions'];
+    }
+
     /**
      * Verify MIME type using multiple detection methods
      */
@@ -306,12 +306,12 @@ class BSKPDFM_Security_Validator {
         if ($content === false) {
             return false;
         }
-        
+
         libxml_use_internal_errors(true);
         $dom = new DOMDocument();
-        $loaded = $dom->loadXML($content);
+        $loaded = $dom->loadXML($content, LIBXML_NONET); // Disable external entities
         libxml_clear_errors();
-        
+
         return $loaded;
     }
     

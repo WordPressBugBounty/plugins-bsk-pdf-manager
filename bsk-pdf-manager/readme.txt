@@ -3,8 +3,8 @@ Contributors: bannersky
 Plugin URI: https://www.bannersky.com/bsk-pdf-manager/
 Tags: PDF manager, meeting minutes tool, printable forms tool, data sheets tool, embed PDF
 Requires at least: 5.3
-Tested up to: 7.1
-Stable tag: 3.8.2
+Tested up to: 7.1.5
+Stable tag: 3.8.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,28 @@ Please visit <a href="http://www.bannersky.com/bsk-pdf-manager/">http://www.bann
 4. Permalink settings
 
 == Changelog ==
+
+3.8.4
+
+* Fixed: a security issue that could allow visitors to upload files even when guest uploads were turned off.
+
+* Fixed: a security issue with uploaded SVG files that could allow malicious code to run when the file was opened.
+
+* Improved: file validation, cleanup and permission checks for uploaded documents.
+
+* Changed: for security reasons, SVG files can no longer be uploaded from the frontend (public upload form and form plugin integrations). SVG files can still be uploaded from the WordPress admin.
+
+* Added: the public upload form now only offers the file types enabled in the settings, excluding SVG/SVGZ.
+
+* Added: admin notice in Global File Upload settings explaining that SVG/SVGZ uploads are restricted to the backend when SVG is enabled in General Settings.
+
+* We would like to thank Devin McLaughlin for responsibly disclosing the security issues fixed in this release.
+
+3.8.3
+
+Fixed: anauthenticated stored cross-site scripting via public upload filename.
+
+Compatible: WordPress 7.1.5
 
 3.8.2
 

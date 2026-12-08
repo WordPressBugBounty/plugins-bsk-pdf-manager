@@ -20,52 +20,163 @@ class BSKPDFM_Security_Sanitizer {
         }
     }
     
-    /**
-     * Sanitize SVG file by removing dangerous elements
+        /**
+     * Sanitize SVG file by removing dangerous elements / attributes
      */
     private function bsk_dd_sanitize_svg_file($file_path) {
         $content = file_get_contents($file_path);
         if ($content === false) {
             return false;
         }
-        
+
         libxml_use_internal_errors(true);
         $dom = new DOMDocument();
-        $dom->loadXML($content);
-        
-        // Remove dangerous tags
-        $dangerous_tags = array('script', 'iframe', 'embed', 'object', 'link');
-        foreach ($dangerous_tags as $tag) {
-            $elements = $dom->getElementsByTagName($tag);
-            $nodes_to_remove = array();
-            foreach ($elements as $element) {
-                $nodes_to_remove[] = $element;
+        // LIBXML_NONET: disable loading of external entities / network resources to prevent XXE
+        $loaded = $dom->loadXML($content, LIBXML_NONET);
+        libxml_clear_errors();
+        if (!$loaded) {
+            return false;
+        }
+
+        // ---------- 1) Remove dangerous elements ----------
+        // Compare against lowercase local-name() to prevent case-based bypass (<SCRIPT> / <foreignObject>)
+        $dangerous_tags = array(
+            'script', 'iframe', 'embed', 'object', 'link',
+            'foreignobject',          // can embed arbitrary HTML (including script)
+            'animate', 'animatetransform', 'animatemotion', 'set', 'mpath',
+            // Animation elements can rewrite references via attributeName="href",
+            // and onbegin/onrepeat/onend can execute JS
+            'handler', 'listener',    // SVG Tiny event binding elements
+        );
+
+        $xpath = new DOMXPath($dom);
+        $nodes = $xpath->query('//*');
+        $to_remove = array();
+        foreach ($nodes as $node) {
+            if (!($node instanceof DOMElement)) {
+                continue;
             }
-            foreach ($nodes_to_remove as $node) {
+            $local_name = strtolower($node->localName);
+            if (in_array($local_name, $dangerous_tags, true)) {
+                $to_remove[] = $node;
+            }
+        }
+        foreach ($to_remove as $node) {
+            if ($node->parentNode) {
                 $node->parentNode->removeChild($node);
             }
         }
-        
-        // Remove dangerous attributes
+
+        // ---------- 2) Clean attributes on remaining elements ----------
         $xpath = new DOMXPath($dom);
         $nodes = $xpath->query('//*');
-        $dangerous_attributes = array(
-            'onload', 'onclick', 'onerror', 'onmouseover', 'onmouseout',
-            'onfocus', 'onblur', 'onkeypress', 'onkeydown', 'onkeyup', 'onbegin', 'onend', 'ontoggle',
-            'href', 'xlink:href',
-        );
-        
         foreach ($nodes as $node) {
-            foreach ($dangerous_attributes as $attr) {
-                if ($node->hasAttribute($attr)) {
-                    $node->removeAttribute($attr);
+            if (!($node instanceof DOMElement)) {
+                continue;
+            }
+
+            // 2a) Remove all on* event attributes (case-insensitive, catches any onxxx)
+            $attrs_to_remove = array();
+            foreach ($node->attributes as $attr) {
+                $attr_name_lower = strtolower($attr->nodeName);
+                // nodeName may carry a namespace prefix (e.g. xlink:href);
+                // event attributes have no namespace
+                if (strpos($attr_name_lower, 'on') === 0 && strlen($attr_name_lower) > 2) {
+                    $attrs_to_remove[] = $attr->nodeName;
+                }
+            }
+            foreach ($attrs_to_remove as $name) {
+                $node->removeAttribute($name);
+            }
+
+            // 2b) Clean href / xlink:href
+            $href_value = $node->getAttribute('href');
+            if ($href_value === '' && $node->hasAttributeNS('http://www.w3.org/1999/xlink', 'href')) {
+                $href_value = $node->getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+            }
+            if ($href_value !== '' && !$this->bsk_dd_is_safe_svg_url($href_value)) {
+                $node->removeAttribute('href');
+                $node->removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+            }
+
+            // 2c) Clean dangerous expressions inside the style attribute
+            if ($node->hasAttribute('style')) {
+                if ($this->bsk_dd_is_dangerous_svg_style($node->getAttribute('style'))) {
+                    $node->removeAttribute('style');
                 }
             }
         }
-        
-        // Save bsk_dd_sanitized content
+
+        // ---------- 3) Remove <style> elements (internal CSS may contain expression/url(javascript:)) ----------
+        $style_nodes = $xpath->query('//*[local-name()="style"]');
+        $to_remove = array();
+        foreach ($style_nodes as $node) {
+            $to_remove[] = $node;
+        }
+        foreach ($to_remove as $node) {
+            if ($node->parentNode) {
+                $node->parentNode->removeChild($node);
+            }
+        }
+
         $cleaned_content = $dom->saveXML();
+        libxml_clear_errors();
+
         return file_put_contents($file_path, $cleaned_content) !== false;
+    }
+
+        /**
+     * Determine whether a URL inside an SVG is safe.
+     * Allowed: fragment references (#id), relative paths.
+     * Rejected: javascript:, vbscript:, file:, http(s):, data: (except safe image MIME types).
+     */
+    private function bsk_dd_is_safe_svg_url($url) {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return false;
+        }
+        // Fragment reference
+        if ($url[0] === '#') {
+            return true;
+        }
+        // Extract scheme
+        if (preg_match('/^([a-z][a-z0-9+.\-]*):/i', $url, $m)) {
+            $scheme = strtolower($m[1]);
+            if ($scheme === 'data') {
+                // Only allow bitmap data URIs; block data:image/svg+xml and data:text/html
+                return (bool) preg_match('/^data:image\/(png|jpe?g|gif|webp);/i', $url);
+            }
+            // Reject javascript / vbscript / file / http / https unconditionally
+            return false;
+        }
+
+        return true; // Relative path
+    }
+
+        /**
+     * Determine whether the style attribute value contains dangerous expressions
+     */
+    private function bsk_dd_is_dangerous_svg_style($style) {
+        $style_lower = strtolower((string) $style);
+        $patterns = array(
+            'expression(',
+            'javascript:',
+            'vbscript:',
+            '-moz-binding',
+            'behavior:',
+            'url(javascript',
+            "url('javascript",
+            'url("javascript',
+            'url(data:text/html',
+            'url(data:image/svg',
+        );
+        foreach ($patterns as $p) {
+            if (strpos($style_lower, $p) !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
     
     /**

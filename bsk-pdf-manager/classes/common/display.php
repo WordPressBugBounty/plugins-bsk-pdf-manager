@@ -526,7 +526,7 @@ class BSKPDFM_Common_Display {
             if( $show_date_in_title ){
                 $date_str_to_display = wp_date($date_format_str, strtotime($pdf_item_obj->last_date), $utc_timezone);
                 if( $date_before_title ){
-                    $link_text = '<span class="bsk-pdfm-pdf-date">'.$date_str_to_display.'</span>'.$pdf_item_obj_title;
+                    $link_text = '<span class="bsk-pdfm-pdf-date">'.$date_str_to_display.'</span>'.$link_text;
                 }else{
                     $link_text .= '<span class="bsk-pdfm-pdf-date">'.$date_str_to_display.'</span>';
                 }

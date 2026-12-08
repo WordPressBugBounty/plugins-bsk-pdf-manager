@@ -58,32 +58,35 @@ $gravity_forms_integration = NULL;
 
 global $current_user;
 $plugin_settings = get_option(BSKPDFManager::$_plugin_settings_option, '');
-if ($plugin_settings && is_array($plugin_settings) && isset($plugin_settings['public_upload_enabled']) &&  $plugin_settings['public_upload_enabled'] == true) {
-	$pub_allow_for_subscribers = false;
-	$pub_allow_for_guests = false;
-	$supported_form_plugins = array();
-	$default_upload_categories_array = array();
+if ($plugin_settings && is_array($plugin_settings) && !empty($plugin_settings['public_upload_enabled'])) {
 
-	if (isset($plugin_settings['pub_allow_for_subscribers'])) {
-		$pub_allow_for_subscribers = true;
-	}
-	if (isset($plugin_settings['pub_allow_for_guests'])) {
-		$pub_allow_for_guests = true;
-	}
-	if (isset($plugin_settings['pub_default_upload_categories'])) {
-		$default_upload_categories_array = $plugin_settings['pub_default_upload_categories'];
-	}
+    $pub_allow_for_subscribers = false;
+    $pub_allow_for_guests      = false;
+    $supported_form_plugins    = array();
+    $default_upload_categories_array = array();
+
+	if (!empty($plugin_settings['pub_allow_for_subscribers'])) {
+        $pub_allow_for_subscribers = true;
+    }
+    if (!empty($plugin_settings['pub_allow_for_guests'])) {
+        $pub_allow_for_guests = true;
+    }
+    if (isset($plugin_settings['pub_default_upload_categories'])) {
+        $default_upload_categories_array = $plugin_settings['pub_default_upload_categories'];
+    }
 	
-	if ($pub_allow_for_guests || ($pub_allow_for_subscribers && $current_user->ID)) {
-		if(isset($plugin_settings['pub_supported_form_plugins'])) {
-			$supported_form_plugins = $plugin_settings['pub_supported_form_plugins'];
-		}
+	if ( $pub_allow_for_guests || ( $pub_allow_for_subscribers && ! empty( $current_user->ID ) ) ) {
+        if (isset($plugin_settings['pub_supported_form_plugins'])) {
+            $supported_form_plugins = $plugin_settings['pub_supported_form_plugins'];
+        }
 
-		//Gravity Forms
-		if (in_array('gravity_forms', $supported_form_plugins)) {
-			$gravity_forms_integration = new BSKPDFM_Forms_GravityForms($plugin_settings, $default_upload_categories_array );
-			$gravity_forms_integration->load_field_integration_settings();
-		}
+        //Gravity Forms
+        if (in_array('gravity_forms', $supported_form_plugins)) {
+            $gravity_forms_integration = new BSKPDFM_Forms_GravityForms(
+                $plugin_settings, $default_upload_categories_array
+            );
+            $gravity_forms_integration->load_field_integration_settings();
+        }
 
 		//Formidable Forms
 		if (in_array('formidable_forms', $supported_form_plugins)) {

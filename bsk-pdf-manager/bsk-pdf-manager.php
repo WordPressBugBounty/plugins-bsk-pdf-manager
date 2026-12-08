@@ -4,7 +4,7 @@
 * Plugin Name: BSK PDF Manager
 * Plugin URI: http://www.bannersky.com/bsk-pdf-manager/
 * Description: Help you manage your PDF documents. PDF documents can be filter by category. Support short code to show special PDF documents or all PDF documents under  category. Widget supported.
-* Version: 3.8.2
+* Version: 3.8.4
 * Author: BannerSky.com
 * Author URI: http://www.bannersky.com/
 * License: GPLv2 or later
@@ -32,7 +32,7 @@ class BSKPDFManager {
     public static $_user_available_tbl_name = 'bsk_pdf_manager_user_available';
     public static $_notifications_tbl_name = 'bsk_pdf_manager_notifications';
     
-	public static $_PLUGIN_VERSION_ = '3.8.2';
+	public static $_PLUGIN_VERSION = '3.8.4';
 	private static $_plugin_db_version = '3.1';
 	private static $_plugin_saved_db_version_option = '_bsk_pdf_manager_db_ver_';
     private static $_plugin_db_rels_done_option = '_bsk_pdf_manager_rels_done_';
@@ -55,8 +55,8 @@ class BSKPDFManager {
     
 	private static $_plugin_admin_notice_message = array();
 
-	public static $_plugin_settings_option = '_bsk_pdf_manager_pro_settings_';
-	public static $_plugin_temp_option_prefix = '_bsk_pdf_manager_pro_temp_';
+	public static $_plugin_settings_option = '_bsk_pdf_manager_settings_';
+	public static $_plugin_temp_option_prefix = '_bsk_pdf_manager_temp_';
 
     public static $_default_pdf_icon_url = '';
 	public static $_ajax_loader_img_url = '';
@@ -139,7 +139,7 @@ class BSKPDFManager {
             register_deactivation_hook( __FILE__, array(self::$instance, 'bsk_pdf_manager_deactivate') );
             register_uninstall_hook( __FILE__, 'BSKPDFManager::bsk_pdf_manager_uninstall' );
 
-            add_action( 'widgets_init', array(self::$instance, 'bsk_pdf_manager_pro_register_widgets'));
+            add_action( 'widgets_init', array(self::$instance, 'bsk_pdf_manager_register_widgets'));
 
             add_action( 'init', array(self::$instance, 'bsk_pdf_manager_post_action') );
 
@@ -170,7 +170,7 @@ class BSKPDFManager {
     
 	function bsk_pdf_manager_activate( $network_wide ){
 		//create or update table
-        self::$instance->bsk_pdf_manager_pro_create_table();
+        self::$instance->bsk_pdf_manager_create_table();
 	}
 	
 	function bsk_pdf_manager_deactivate(){
@@ -228,7 +228,7 @@ class BSKPDFManager {
         return;
     }
 	
-	public static function bsk_pdf_manager_pro_remove_tables_n_options(){
+	public static function bsk_pdf_manager_remove_tables_n_options(){
 		global $wpdb;
 		
 		delete_option( '_bsk_pdf_manager_open_target' );
@@ -276,10 +276,10 @@ class BSKPDFManager {
         }
         
 		//create or update table
-        self::bsk_pdf_manager_pro_remove_tables_n_options();
+        self::bsk_pdf_manager_remove_tables_n_options();
 	}
     
-    function bsk_pdf_manager_pro_register_widgets(){
+    function bsk_pdf_manager_register_widgets(){
         register_widget( "BSKPDFManagerWidget" );
         register_widget( "BSKPDFManagerWidget_Category" );
     }
@@ -305,13 +305,13 @@ class BSKPDFManager {
                                           BSK_PDFM_PLUGIN_URL.'js/date.format.js', 
                                           array('jquery'), 
                                           filemtime(BSK_PDFM_PLUGIN_DIR.'js/date.format.js') );
-			wp_enqueue_script( 'bsk-pdfm-pro-admin', 
-                                          BSK_PDFM_PLUGIN_URL.'js/bsk_pdfm_pro_admin.js', 
+			wp_enqueue_script( 'bsk-pdfm-admin', 
+                                          BSK_PDFM_PLUGIN_URL.'js/bsk_pdfm_admin.js', 
                                           array('jquery', 'jquery-ui-datepicker', 'jstree', 'dateformat'), 
-                                          filemtime(BSK_PDFM_PLUGIN_DIR.'js/bsk_pdfm_pro_admin.js') );
+                                          filemtime(BSK_PDFM_PLUGIN_DIR.'js/bsk_pdfm_admin.js') );
             $supported_extension_and_mime_type = BSKPDFM_Common_Backend::get_supported_extension_with_mime_type();
             wp_localize_script( 
-                                'bsk-pdfm-pro-admin', 
+                                'bsk-pdfm-admin', 
                                         'bsk_pdfm_admin', 
                                 array(
                                         'extension_and_mime' => $supported_extension_and_mime_type,
@@ -323,17 +323,17 @@ class BSKPDFManager {
                                         BSK_PDFM_PLUGIN_URL.'classes/dashboard/settings/jstree/dist/themes/default/style.min.css', 
                                         array(), 
                                         filemtime(BSK_PDFM_PLUGIN_DIR.'classes/dashboard/settings/jstree/dist/themes/default/style.min.css') );
-			wp_enqueue_style( 'bsk-pdf-manager-pro-admin', 
-                                        BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-pro-admin.css', 
+			wp_enqueue_style( 'bsk-pdf-manager-admin', 
+                                        BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-admin.css', 
                                         array('jstree'), 
-                                        filemtime(BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-pro-admin.css') );
+                                        filemtime(BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-admin.css') );
             
             if( isset( $_GET['page'] ) && sanitize_text_field( $_GET['page'] ) == BSKPDFM_Dashboard::$_bsk_pdfm_pro_pages['edit'] ){
                 wp_enqueue_style(
-                                    'bsk-pdf-manager-pro-editor',
-                                    BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-pro-editor.css',
-                                    array( 'bsk-pdf-manager-pro-admin' ),
-                                    filemtime( BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-pro-editor.css' )
+                                    'bsk-pdf-manager-editor',
+                                    BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-editor.css',
+                                    array( 'bsk-pdf-manager-admin' ),
+                                    filemtime( BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-editor.css' )
                                 );
             }
 		}else{
@@ -346,23 +346,23 @@ class BSKPDFManager {
             }
             
             if( $default_styles_version != '2.0' ){
-                wp_enqueue_style( 'bsk-pdf-manager-pro-css', 
-                                        BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-pro-v_'.str_replace('.', '_', $default_styles_version).'.css', 
+                wp_enqueue_style( 'bsk-pdf-manager-css', 
+                                        BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-v_'.str_replace('.', '_', $default_styles_version).'.css', 
                                         array(), 
-                                        filemtime(BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-pro-v_'.str_replace('.', '_', $default_styles_version).'.css') );
+                                        filemtime(BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-v_'.str_replace('.', '_', $default_styles_version).'.css') );
             }else{
-                wp_enqueue_style( 'bsk-pdf-manager-pro-css', 
-                                        BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager-pro.css', 
+                wp_enqueue_style( 'bsk-pdf-manager-css', 
+                                        BSK_PDFM_PLUGIN_URL.'css/bsk-pdf-manager.css', 
                                         array(), 
-                                        filemtime(BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager-pro.css') );
+                                        filemtime(BSK_PDFM_PLUGIN_DIR.'css/bsk-pdf-manager.css') );
             }
 
-            wp_enqueue_script( 'bsk-pdf-manager-pro', 
-                                          BSK_PDFM_PLUGIN_URL.'js/bsk_pdf_manager_pro.js', 
-                                          array('jquery'), 
-                                          filemtime(BSK_PDFM_PLUGIN_DIR.'js/bsk_pdf_manager_pro.js') );
+            wp_enqueue_script( 'bsk-pdf-manager', 
+                                BSK_PDFM_PLUGIN_URL.'js/bsk_pdf_manager.js', 
+                                array('jquery'), 
+                                self::$_PLUGIN_VERSION . '_' . filemtime(BSK_PDFM_PLUGIN_DIR.'js/bsk_pdf_manager.js') );
 			
-            wp_localize_script( 'bsk-pdf-manager-pro', 'bsk_pdf_pro', array( 'ajaxurl' => admin_url( 'admin-ajax.php' ) ) );
+            wp_localize_script( 'bsk-pdf-manager', 'bsk_pdf_pro', array( 'ajaxurl' => admin_url( 'admin-ajax.php' ) ) );
 		}
 	}
 	
@@ -401,7 +401,7 @@ class BSKPDFManager {
 		}
 	}
 
-	function bsk_pdf_manager_pro_create_table(){
+	function bsk_pdf_manager_create_table(){
 		global $wpdb;
 		
 		require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );

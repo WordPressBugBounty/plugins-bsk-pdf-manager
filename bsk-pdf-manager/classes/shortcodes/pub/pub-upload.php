@@ -8,8 +8,8 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
 
 	protected $_plugin_settings;
 	protected $_default_categories;
-    protected $_pub_allow_for_subscribers;
-    protected $_pub_allow_for_guests;
+    protected $_pub_allow_for_subscribers = false;
+    protected $_pub_allow_for_guests = false;
 	protected $_upload_error_messages;
     
     public function __construct($plugin_settings) {
@@ -17,11 +17,11 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
         if ($this->_plugin_settings && is_array($this->_plugin_settings) && 
             isset($this->_plugin_settings['public_upload_enabled']) && $this->_plugin_settings['public_upload_enabled'] == true) {
             
-            if (isset($this->_plugin_settings['pub_allow_for_subscribers'])) {
+            if (!empty($this->_plugin_settings['pub_allow_for_subscribers'])) {
                 $this->_pub_allow_for_subscribers = true;
             }
 
-            if (isset($this->_plugin_settings['pub_allow_for_guests'])) {
+            if (!empty($this->_plugin_settings['pub_allow_for_guests'])) {
                 $this->_pub_allow_for_guests = true;
             }
 
@@ -94,12 +94,23 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
 												 'type' => 'ERROR');
         $this->_upload_error_messages[45] = array( 'message' => __( 'The file extension does not match the file type detected by the system!', 'bskpdfmanager' ), 
 												 'type' => 'ERROR');
+        $this->_upload_error_messages[46] = array( 'message' => __( 'You do not have permission to upload files.', 'bskpdfmanager' ),
+                                                 'type' => 'ERROR' );
     }
 	abstract public function init_shortcode();
 
 	protected function bsk_pdf_manager_pdf_upload_file( $file, $categories ){
 
         $return_data = array( 'success' => false, 'message' => '' );
+
+        $is_logged_in   = is_user_logged_in();
+        $user_can_upload = $this->_pub_allow_for_guests
+                        || ( $this->_pub_allow_for_subscribers && $is_logged_in );
+        if ( ! $user_can_upload ) {
+            $return_data['message'] = $this->_upload_error_messages[46]['message'];
+
+            return $return_data;
+        }
 
 		if ( !$file["name"] ) {
 
@@ -120,7 +131,7 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
 		}
 
         $title = '';
-        $file_extension_array = explode('.', $file["name"] );
+        $file_extension_array = explode( '.', sanitize_file_name($file["name"]) );
         if( !is_array( $file_extension_array ) || count($file_extension_array) == 1 ){
             $return_data['message'] = $this->_upload_error_messages[15]['message'];
 
@@ -144,6 +155,12 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
             return $return_data;
         }
 
+        if ( $file_extension === 'svg' ) {
+            $return_data['message'] = $this->_upload_error_messages[15]['message'] . ' File Extension: '.$file_extension;
+
+            return $return_data;
+        }
+
         //validate PDF file and svg files
         if ( $file_extension == 'pdf' || $file_extension == 'svg' ) {
             require_once( BSK_PDFM_PLUGIN_DIR . 'classes/dashboard/security-validator.php');
@@ -151,7 +168,7 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
 
             $validator = new BSKPDFM_Security_Validator();
             $sanitizer = new BSKPDFM_Security_Sanitizer();
-
+            
             // Detect file type
             $file_type = $validator->bsk_dd_detect_file_type(
                 $file['tmp_name'], 
@@ -164,16 +181,19 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
                 return $return_data;
             }
 
-            if ( $file_type != $file_extension ) {
+            $allowed_exts_for_type = $validator->get_extensions_for_type( $file_type );
+            if ( ! in_array( $file_extension, $allowed_exts_for_type, true ) ) {
                 $return_data['message'] = $this->_upload_error_messages[45]['message'];
-
                 return $return_data;
             }
 
             // Validate file content
-            if (!$validator->bsk_dd_validate_uploaded_file($file['tmp_name'], $file['name'])) {
+            $validate_result = $validator->bsk_dd_validate_uploaded_file( $file['tmp_name'], $file['name'] );
+            if ( empty( $validate_result['success'] ) ) {
                 $return_data['message'] = $this->_upload_error_messages[43]['message'];
-
+                if ( ! empty( $validate_result['message'] ) ) {
+                    $return_data['message'] .= ' ' . $validate_result['message'];
+                }
                 return $return_data;
             }
             
@@ -318,13 +338,19 @@ abstract class BSKPDFM_Pub_Upload_Shortcodes {
         $pdfs_categories = array();
         foreach( $categories as $key => $cat_id ){
             $cat_id = intval(sanitize_text_field($cat_id));
-            $wpdb->insert( 
-                            $wpdb->prefix.BSKPDFManager::$_rels_tbl_name, 
-                            array( 'cat_id' => $cat_id, 'pdf_id' => $pdf_id ), 
-                            array('%d', '%d') 
+            if ( $cat_id < 1 ) {
+                continue;
+            }
+
+            $wpdb->insert(
+                            $wpdb->prefix.BSKPDFManager::$_rels_tbl_name,
+                            array( 'cat_id' => $cat_id, 'pdf_id' => $pdf_id ),
+                            array( '%d', '%d' )
                             );
-            
+
             $pdfs_categories[] = $cat_id;
+
+            break;
         }
 
         $file_url = site_url().'/'.$relative_file_name;

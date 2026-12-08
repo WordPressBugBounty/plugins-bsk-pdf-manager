@@ -123,6 +123,18 @@ class BSKPDFM_Dashboard_Settings_Upload {
         $checked_str = $public_upload_enabled ? ' checked="checked"' : '';
         $allow_for_subscribers_checked_str = $allow_for_subscribers ? ' checked="checked"' : '';
         $allow_for_guests_checked_str = $allow_for_guests ? ' checked="checked"' : '';
+
+        $svg_supported_in_general_settings = false;
+        if ( $plugin_settings && is_array( $plugin_settings )
+            && isset( $plugin_settings['supported_extension'] )
+            && is_array( $plugin_settings['supported_extension'] ) ) {
+            foreach ( $plugin_settings['supported_extension'] as $ext ) {
+                if ( strtolower( trim( (string) $ext ) ) === 'svg' ) {
+                    $svg_supported_in_general_settings = true;
+                    break;
+                }
+            }
+        }
         ?>
         <h2 style="margin-top:40px;"><?php esc_html_e( 'Allow Front File Uploads for Subscribers and Guests', 'bskpdfmanager' ); ?></h2>
         <div class="bsk-pdfm-settings-upload-for-public">
@@ -131,6 +143,16 @@ class BSKPDFM_Dashboard_Settings_Upload {
                     <input type="checkbox" name="bsk_pdfm_allow_file_uploads_for_subscribers_and_guests" id="bsk_pdfm_allow_file_uploads_for_subscribers_and_guests_ID" value="Yes" <?php echo $checked_str; ?>/> <?php esc_html_e( 'Enable this option to permit file uploads from both logged-in Subscriber users and non-logged-in visitors.', 'bskpdfmanager' ); ?>
                 </label>
             </p>
+            <?php if ( $svg_supported_in_general_settings ) : ?>
+            <div class="notice notice-warning inline bsk-pdfm-svg-frontend-notice" id="bsk_pdfm_svg_frontend_notice_ID" style="<?php echo $public_upload_enabled ? '' : 'display:none;'; ?>">
+                <p>
+                    <strong>Security Notice:</strong>
+                    SVG is enabled in General Settings, but for security reasons SVG files cannot be uploaded through the frontend
+                    (including the public upload shortcode and form plugin integrations), regardless of the options selected below.
+                    Frontend uploads of SVG files will be rejected. SVG files can only be uploaded from the backend.
+                </p>
+            </div>
+            <?php endif; ?>
             <div id="bsk_pdfm_allow_file_uploads_for_subscribers_and_guests_panel_ID" style="display: <?php echo ( $public_upload_enabled ? 'block' : 'none' ); ?>">
                 <p>
                     <label>
@@ -152,7 +174,9 @@ class BSKPDFM_Dashboard_Settings_Upload {
                     $sql = 'SELECT COUNT(*) FROM '.esc_sql($wpdb->prefix.BSKPDFManager::$_cats_tbl_name).' WHERE 1 AND `type` LIKE "CAT"';
                     $categories_count = $wpdb->get_var( $sql );
                     if( $categories_count ){
+                        echo '<div id="bsk_pdfm_pub_upload_default_catgory_checkboxes_container_ID">';
                         echo BSKPDFM_Common_Backend::get_category_hierarchy_checkbox( 'bsk_pdfm_public_default_upload_categories_array[]', 'bsk-pdfm-pub-upload-default-catgory-checkbox', $default_upload_categories_array, 'CAT', false );
+                        echo '</div>';
                     }else{
                         $create_category_url = add_query_arg( 'page', 
                                                                 BSKPDFM_Dashboard::$_bsk_pdfm_pro_pages['category'], 
@@ -228,6 +252,27 @@ class BSKPDFM_Dashboard_Settings_Upload {
         <?php echo wp_nonce_field( plugin_basename( __FILE__ ), 'bsk_pdf_manager_settings_upload_tab_save_oper_nonce', true, false ); ?>
     </div>
     </form>
+    <script type="text/javascript">
+    jQuery( function( $ ) {
+        var $container = $( '#bsk_pdfm_pub_upload_default_catgory_checkboxes_container_ID' );
+        if ( $container.length === 0 ) { return; }
+
+        var checkboxSelector = '.bsk-pdfm-pub-upload-default-catgory-checkbox';
+
+        var $checked = $container.find( checkboxSelector ).filter( ':checked' );
+        if ( $checked.length > 1 ) {
+            $checked.not( ':first' ).prop( 'checked', false );
+        }
+
+        $container.on( 'change', checkboxSelector, function() {
+            if ( this.checked ) {
+                $container.find( checkboxSelector )
+                          .not( this )
+                          .prop( 'checked', false );
+            }
+        } );
+    } );
+    </script>
     <?php
 	}
 
